@@ -10,6 +10,7 @@ pub mod limbs;
 pub mod matrix;
 pub mod optimizer;
 pub mod performer;
+pub mod rehearsal;
 pub mod robot;
 pub mod side_view;
 pub mod simulator;

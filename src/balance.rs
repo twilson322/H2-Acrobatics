@@ -57,3 +57,7 @@ pub fn reach_forward(shape: &mut Shape, share: f64, lag: f64) {
     shape[HIP] -= swing;
     shape[ANKLE] += swing;
 }
+
+pub fn env(name: &str, default: f64) -> f64 {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+}

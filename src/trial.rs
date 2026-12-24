@@ -12,20 +12,47 @@ use crate::trick::Plan;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Surprise {
     pub load: f64, // kg on the back of the torso
+    /// Where the load is on the torso, forward and up, in m.
+    pub load_place: [f64; 2],
     pub friction: f64,
     pub box_error: f64, // m that the box is higher than expected
     /// A shove to the chest in the air, forward and to the side, in Ns.
     pub shove: [f64; 2],
+    /// Time that the floor takes to push back, in s. 0 is a firm floor.
+    pub softness: f64,
 }
 
 impl Surprise {
-    pub const NONE: Surprise =
-        Surprise { load: 0.0, friction: 0.8, box_error: 0.0, shove: [0.0; 2] };
+    pub const NONE: Surprise = Surprise {
+        load: 0.0,
+        load_place: USUAL_LOAD_PLACE,
+        friction: 0.8,
+        box_error: 0.0,
+        shove: [0.0; 2],
+        softness: 0.0,
+    };
+
+    /// The robot with its load.
+    pub fn loaded(&self, robot: &Robot) -> Robot {
+        let [forward, up] = self.load_place;
+        with_load(robot, self.load, [forward, 0.0, up])
+    }
+}
+
+/// On the back, at the height of the chest.
+pub const USUAL_LOAD_PLACE: [f64; 2] = [-0.12, 0.2];
+
+pub fn with_load(robot: &Robot, load: f64, place: [f64; 3]) -> Robot {
+    let mut loaded = robot.clone();
+    if load != 0.0 {
+        loaded.load(loaded.link("torso_link"), load, &place);
+    }
+    loaded
 }
 
 pub struct Trial {
     pub simulator: Simulator,
-    /// The controller only knows the robot without its load.
+    /// The robot as the controller knows it.
     known: Robot,
     performer: Performer,
     shove: [f64; 2],
@@ -33,24 +60,23 @@ pub struct Trial {
     pub fallen: bool,
 }
 
-const LOAD_PLACE: [f64; 3] = [-0.12, 0.0, 0.2];
 const SHOVE_SECONDS: f64 = 0.05;
 pub const TRIAL_SECONDS: f64 = 4.5;
 
 impl Trial {
+    /// `known` is the robot that the controller and the plan expect.
     pub fn new(
         robot: &Robot,
+        known: &Robot,
         plan: &Plan,
         solved: &Motion<STATE, MOTORS>,
         skills: Skills,
         surprise: &Surprise,
     ) -> Trial {
-        let mut loaded = robot.clone();
-        if surprise.load != 0.0 {
-            loaded.load(loaded.link("torso_link"), surprise.load, &LOAD_PLACE);
-        }
+        let loaded = surprise.loaded(robot);
         let height = plan.trick.landing_height;
-        let ground = Ground { friction: surprise.friction, ..Ground::FLAT };
+        let ground = Ground { friction: surprise.friction, ..Ground::FLAT }
+            .soft(surprise.softness, robot.mass());
         let ground = if height > 0.0 {
             Ground {
                 box_front: plan.box_front(),
@@ -60,12 +86,12 @@ impl Trial {
         } else {
             ground
         };
-        let performer = Performer::new(robot, plan, solved.clone(), skills);
+        let performer = Performer::new(known, plan, solved.clone(), skills);
         let start = performer.ready();
         let middle = 0.5 * (plan.takeoff() + plan.touchdown()) as f64 * crate::trick::STEP;
         Trial {
             simulator: Simulator::new(loaded, start, ground, Motors::TYPICAL),
-            known: robot.clone(),
+            known: known.clone(),
             performer,
             shove: surprise.shove,
             shove_at: middle,

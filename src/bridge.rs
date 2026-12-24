@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use crate::matrix::Matrix;
 use crate::optimizer::{Motion, Report};
 use crate::performer::{Performer, Skills};
+use crate::rehearsal::{Feel, prepare};
 use crate::robot::{JOINTS, Robot, State};
 use crate::side_view::{MOTORS, STATE, SideView};
 use crate::simulator::STEP;
@@ -23,6 +24,8 @@ struct Stage {
     robot: Robot,
     side: SideView,
     planned: Option<(Plan, Motion<STATE, MOTORS>)>,
+    /// The robot as the controller knows it.
+    known: Robot,
     performer: Option<Performer>,
     shared: Vec<f64>,
 }
@@ -37,19 +40,41 @@ impl Stage {
             Robot::read(include_str!("../model/h2.urdf")).expect("the built-in model is valid");
         let side = SideView::of(&robot);
         let shared = vec![0.0; FRAME * (FRAMES + 1)];
-        Stage { robot, side, planned: None, performer: None, shared }
+        Stage { known: robot.clone(), robot, side, planned: None, performer: None, shared }
     }
 
     fn plan(&mut self, trick: Trick) -> Report {
         let plan = Plan::new(&self.side, trick);
         let (optimizer, report) = plan.solve(&THOROUGH);
         self.planned = Some((plan, optimizer.motion));
+        self.known = self.robot.clone();
         report
+    }
+
+    fn prepare(&mut self, trick: Trick, feel: &Feel) -> Report {
+        let prepared = prepare(&self.robot, feel, trick, Skills::ALL);
+        self.planned = Some((prepared.plan, prepared.motion));
+        self.known = prepared.known;
+        prepared.report
+    }
+
+    fn describe_plan(&mut self, report: &Report) -> f64 {
+        if let Some((plan, _)) = &self.planned {
+            let seconds = |step: usize| step as f64 * crate::trick::STEP;
+            self.shared[..5].copy_from_slice(&[
+                report.iterations as f64,
+                seconds(plan.takeoff()),
+                seconds(plan.touchdown()),
+                plan.box_front(),
+                plan.trick.rise,
+            ]);
+        }
+        report.worst_limit
     }
 
     fn perform(&mut self, surprise: &Surprise, skills: Skills) -> usize {
         let Some((plan, motion)) = &self.planned else { return 0 };
-        let mut trial = Trial::new(&self.robot, plan, motion, skills, surprise);
+        let mut trial = Trial::new(&self.robot, &self.known, plan, motion, skills, surprise);
         for index in 0..=FRAMES {
             let start = index * FRAME;
             write_frame(&trial, &mut self.shared[start..start + FRAME]);
@@ -119,21 +144,32 @@ pub extern "C" fn joint_name(joint: usize) -> usize {
 }
 
 /// Plans a trick. Answers with the worst broken limit, which is above 0.02 if the robot cannot do
-/// it. Then come the number of tries, the times of takeoff and touchdown, and the front of the box.
+/// it. Then come the number of tries, the times of takeoff and touchdown, the front of the box, and
+/// how far the body rises.
 #[unsafe(no_mangle)]
 pub extern "C" fn plan_trick(flips: f64, rise: f64, distance: f64, landing_height: f64) -> f64 {
     STAGE.with_borrow_mut(|stage| {
         let report = stage.plan(Trick { flips, rise, distance, landing_height });
-        if let Some((plan, _)) = &stage.planned {
-            let seconds = |step: usize| step as f64 * crate::trick::STEP;
-            stage.shared[..4].copy_from_slice(&[
-                report.iterations as f64,
-                seconds(plan.takeoff()),
-                seconds(plan.touchdown()),
-                plan.box_front(),
-            ]);
-        }
-        report.worst_limit
+        stage.describe_plan(&report)
+    })
+}
+
+/// The same, but the robot first feels its load in kg and the give of the floor in s, and rehearses
+/// until a plan lands.
+#[unsafe(no_mangle)]
+pub extern "C" fn prepare_trick(
+    flips: f64,
+    rise: f64,
+    distance: f64,
+    landing_height: f64,
+    load: f64,
+    softness: f64,
+) -> f64 {
+    STAGE.with_borrow_mut(|stage| {
+        let surprise = Surprise { load, softness, ..Surprise::NONE };
+        let feel = Feel::of(&stage.robot, &surprise, [0.0; 3]);
+        let report = stage.prepare(Trick { flips, rise, distance, landing_height }, &feel);
+        stage.describe_plan(&report)
     })
 }
 
@@ -142,12 +178,13 @@ pub extern "C" fn plan_trick(flips: f64, rise: f64, distance: f64, landing_heigh
 pub extern "C" fn perform_trick(
     load: f64,
     friction: f64,
-    box_error: f64,
+    softness: f64,
     shove_forward: f64,
     shove_sideways: f64,
     skills: u32,
 ) -> usize {
-    let surprise = Surprise { load, friction, box_error, shove: [shove_forward, shove_sideways] };
+    let shove = [shove_forward, shove_sideways];
+    let surprise = Surprise { load, friction, softness, shove, ..Surprise::NONE };
     STAGE.with_borrow_mut(|stage| stage.perform(&surprise, skills_from(skills)))
 }
 
@@ -156,7 +193,7 @@ pub extern "C" fn perform_trick(
 pub extern "C" fn take_control(skills: u32) {
     STAGE.with_borrow_mut(|stage| {
         let Some((plan, motion)) = &stage.planned else { return };
-        let performer = Performer::new(&stage.robot, plan, motion.clone(), skills_from(skills));
+        let performer = Performer::new(&stage.known, plan, motion.clone(), skills_from(skills));
         let state = performer.ready();
         stage.shared[..3].copy_from_slice(&state.position);
         for (row, values) in state.rotation.0.iter().enumerate() {
@@ -173,7 +210,7 @@ pub extern "C" fn control(left_load: f64, right_load: f64, seconds: f64) {
     STAGE.with_borrow_mut(|stage| {
         let state = stage.state();
         let Some(performer) = &mut stage.performer else { return };
-        let torques = performer.torques(&stage.robot, &state, [left_load, right_load], seconds);
+        let torques = performer.torques(&stage.known, &state, [left_load, right_load], seconds);
         stage.shared[..JOINTS].copy_from_slice(&torques);
     });
 }

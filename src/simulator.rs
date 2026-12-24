@@ -26,6 +26,15 @@ impl Ground {
         damping: 1.2e3,
     };
 
+    /// A floor that takes this long to push back, such as 0.02 s for a gym mat.
+    pub fn soft(self, seconds: f64, mass: f64) -> Ground {
+        if seconds <= 0.0 {
+            return self;
+        }
+        let share = mass / SOLE_CORNERS as f64;
+        Ground { stiffness: share / (seconds * seconds), damping: 2.0 * share / seconds, ..self }
+    }
+
     pub fn height(&self, x: f64) -> f64 {
         if x >= self.box_front { self.box_height } else { 0.0 }
     }

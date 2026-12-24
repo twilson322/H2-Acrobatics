@@ -17,7 +17,17 @@ import numpy as np
 from check_in_mujoco import ALL_SKILLS, TRICKS, load_library
 from page_export import require, study, write
 
-STUDIES = ("robot", "timing", "backflip", "skills", "surprises", "boxes", "tricks", "mujoco")
+STUDIES = (
+    "robot",
+    "timing",
+    "backflip",
+    "skills",
+    "surprises",
+    "boxes",
+    "tricks",
+    "mujoco",
+    "newton",
+)
 GRAVITY = 9.81
 FIRM = 0.8
 OPENING_SECONDS = 2.6
@@ -77,12 +87,15 @@ def twist_in_flight(results, kind):
 
 
 def check_claims(results):
-    everything, plain = (
-        landed_with(results, "Everything"),
-        landed_with(results, "Only Joint Angles"),
+    prepared, everything, plain = (
+        landed_with(results, name) for name in ("Prepared", "Everything", "Only Joint Angles")
     )
     require(max(plain) < 0.25, "copying joint angles no longer nearly always fails")
-    require(average(everything) > 0.75, "random surprises now fail more often")
+    require(average(prepared) > 0.9, "random surprises now fail more often")
+    require(average(prepared) > average(everything) + 0.1, "rehearsing no longer helps")
+    names = results.skills["tricks"]
+    gains = [a - b for a, b in zip(prepared, everything, strict=True)]
+    require(names[gains.index(max(gains))] == "Box Jump", "another trick now gains the most")
     require(all(a >= b for a, b in zip(everything, plain, strict=True)), "a trick got worse")
     _, possible, landed = trick_counts(results)
     require(landed / possible > 0.95, "possible tricks no longer nearly always land")
@@ -145,7 +158,8 @@ def skills_table(results):
         "All but Feedback": "Everything except feeling the motion",
         "All but Steering": "Everything except steering",
         "All but Reaching": "Everything except reaching",
-        "Everything": "Everything",
+        "Everything": "Everything, without a rehearsal",
+        "Prepared": "Everything, after a rehearsal",
     }
     return table(
         ["The robot uses", *results.skills["tricks"]],
@@ -164,21 +178,21 @@ def most_before_fall(sweep, trick):
 
 def surprises_table(results):
     kinds = (
-        ("load", "Backpack", lambda value: f"{value:.0f} kg"),
-        ("push", "Push forward", lambda value: f"{value:.0f} Ns"),
-        ("side", "Push from the side", lambda value: f"{value:.0f} Ns"),
-        ("friction", "Lowest floor friction", lambda value: f"{value:.2f}"),
+        ("load", "Load, kg", lambda value: f"{value:.0f}"),
+        ("softness", "Mat, ms", lambda value: f"{1000 * value:.0f}"),
+        ("push", "Push, Ns", lambda value: f"{value:.0f}"),
+        ("side", "Side push, Ns", lambda value: f"{value:.0f}"),
+        ("friction", "Friction", lambda value: f"{value:.2f}"),
     )
     rows = []
-    for key, name, text in kinds:
-        sweep = results.surprises[key]
+    for trick, name in enumerate(results.skills["tricks"]):
         cells = []
-        for trick in range(len(sweep["landed"])):
-            value, never_fell = most_before_fall(sweep, trick)
-            words = "less than" if key == "friction" else "more than"
+        for key, _, text in kinds:
+            value, never_fell = most_before_fall(results.surprises[key], trick)
+            words = "below" if key == "friction" else "over"
             cells.append(f"{words} {text(value)}" if never_fell else text(value))
         rows.append([name, *cells])
-    return table(["Surprise", *results.skills["tricks"]], rows)
+    return table(["Trick", *[heading for _, heading, _ in kinds]], rows)
 
 
 def landing_chart(results):
@@ -223,21 +237,42 @@ def twist_chart(results):
     }
 
 
-def mujoco_table(results):
+def engines_table(results):
     words = {True: "Landed", False: "Fell"}
+    engines = list(next(iter(results.newton.values())))
     return table(
-        ["Trick in MuJoCo", "Firm floor", "Medium floor", "Soft floor"],
         [
-            [name, *[words[floors[kind]] for kind in ("firm", "medium", "soft")]]
+            "Trick",
+            "MuJoCo, firm floor",
+            "MuJoCo, mat",
+            "MuJoCo, soft mat",
+            *[f"Newton, {engine}" for engine in engines],
+        ],
+        [
+            [
+                name,
+                *[words[floors[kind]] for kind in ("firm", "medium", "soft")],
+                *[words[results.newton[name][engine]] for engine in engines],
+            ]
             for name, floors in results.mujoco["tricks"].items()
         ],
     )
 
 
+def outcomes(study):
+    return [landed for engines in study.values() for landed in engines.values()]
+
+
 def numbers_for_text(results):
-    everything = landed_with(results, "Everything")
+    prepared, everything = (landed_with(results, name) for name in ("Prepared", "Everything"))
+    soft = [
+        landed
+        for floors in results.mujoco["tricks"].values()
+        for floor, landed in floors.items()
+        if floor != "firm"
+    ]
     names = results.skills["tricks"]
-    box, back = names.index("Box Jump"), names.index("Backflip")
+    box = names.index("Box Jump")
     tried, possible, landed = trick_counts(results)
     trace = results.backflip
     push = [
@@ -245,7 +280,6 @@ def numbers_for_text(results):
         for time, load in zip(trace["seconds"], trace["load"], strict=True)
         if time < trace["takeoff"]
     ]
-    no_steering = landed_with(results, "All but Steering")
     spare = min(
         rise - height
         for height, rise in zip(results.boxes["heights"], results.boxes["rises"], strict=True)
@@ -256,20 +290,19 @@ def numbers_for_text(results):
         "highestBox": f"{100 * highest_box(results):.0f}",
         "spare": f"{100 * spare:.0f}",
         "planSeconds": f"{results.timing['planSeconds']:.1f}",
-        "landedAll": percent(average(everything)),
+        "prepareSeconds": f"{results.timing['prepareSeconds']:.0f}",
+        "landedAll": percent(average(prepared)),
+        "landedUnprepared": percent(average(everything)),
         "landedPlain": percent(average(landed_with(results, "Only Joint Angles"))),
         "samples": str(results.skills["samples"]),
         "triedTricks": str(tried),
         "possibleTricks": str(possible),
         "landedPossible": str(landed),
-        "backNoReach": percent(landed_with(results, "All but Reaching")[back]),
-        "backAll": percent(everything[back]),
-        "boxNoSteer": percent(no_steering[box]),
-        "boxAll": percent(everything[box]),
-        "boxCost": f"{100 * (no_steering[box] - everything[box]):.0f}",
+        "boxUnprepared": percent(everything[box]),
+        "boxAll": percent(prepared[box]),
         "skillsLine": ", ".join(
             f"{percent(share)} ({name.lower()})"
-            for name, share in zip(names, everything, strict=True)
+            for name, share in zip(names, prepared, strict=True)
         ),
         "peakLoad": f"{max(trace['load']) / weight(results):.1f}",
         "pushLoad": f"{max(push) / weight(results):.1f}",
@@ -279,7 +312,10 @@ def numbers_for_text(results):
         "twistFree": f"{twist_in_flight(results, 'free'):.1f}",
         "twistEnd": f"{twist_at(results, 'free', trace['touchdown']):.0f}",
         "mujocoTricks": str(len(results.mujoco["tricks"])),
-        "softLanded": str(sum(floors["soft"] for floors in results.mujoco["tricks"].values())),
+        "softLanded": str(sum(soft)),
+        "softAll": str(len(soft)),
+        "newtonLanded": str(sum(outcomes(results.newton))),
+        "newtonAll": str(len(outcomes(results.newton))),
         "equationDigits": str(min(14, math.floor(-math.log10(difference)))),
         "mass": f"{results.robot['mass']:.0f}",
         "robotHeight": f"{results.robot['height']:.1f}",
@@ -341,7 +377,7 @@ def main(site_folder, registry_path):
         "surprises": surprises_table(results),
         "landing": landing_chart(results),
         "twist": twist_chart(results),
-        "mujoco": mujoco_table(results),
+        "mujoco": engines_table(results),
     }
     write("h2-acrobatics", site_folder, registry_path, numbers_for_text(results), charts, scenes())
 

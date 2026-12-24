@@ -8,6 +8,7 @@ use std::time::Instant;
 
 use h2::optimizer::{Motion, Report};
 use h2::performer::{Performer, Skills};
+use h2::rehearsal::{Feel, Prepared, prepare};
 use h2::robot::Robot;
 use h2::side_view::{MOTORS, STATE, SideView};
 use h2::simulator::{STEP, Simulator};
@@ -15,7 +16,7 @@ use h2::trial::{Surprise, Trial};
 use h2::trick::{Plan, THOROUGH, Trick};
 
 const POSSIBLE: f64 = 0.02; // largest broken limit of a plan that the robot can do
-const SAMPLES: usize = 100;
+const SAMPLES: usize = 60;
 
 const TRICKS: [(&str, Trick); 5] = [
     ("Jump", Trick { flips: 0.0, rise: 0.30, distance: 0.30, landing_height: 0.0 }),
@@ -52,7 +53,14 @@ impl Lab {
     }
 
     fn lands(&self, solved: &Solved, skills: Skills, surprise: &Surprise) -> bool {
-        Trial::new(&self.robot, &solved.plan, &solved.motion, skills, surprise).lands()
+        Trial::new(&self.robot, &self.robot, &solved.plan, &solved.motion, skills, surprise).lands()
+    }
+
+    /// The robot weighs itself, feels the floor and rehearses, and only then does the trick.
+    fn lands_prepared(&self, trick: Trick, surprise: &Surprise, errors: [f64; 3]) -> bool {
+        let feel = Feel::of(&self.robot, surprise, errors);
+        let Prepared { known, plan, motion, .. } = prepare(&self.robot, &feel, trick, Skills::ALL);
+        Trial::new(&self.robot, &known, &plan, &motion, Skills::ALL, surprise).lands()
     }
 
     fn share_landed(&self, solved: &Solved, skills: Skills, surprises: &[Surprise]) -> f64 {
@@ -96,15 +104,26 @@ impl Dice {
     }
 }
 
+/// Every trouble at once. Half of the floors are soft, up to that of a gym mat.
 fn random_surprises(with_box: bool) -> Vec<Surprise> {
     let mut dice = Dice(0x5EED_1234_ABCD);
     (0..SAMPLES)
-        .map(|_| Surprise {
+        .map(|sample| Surprise {
             load: dice.between(-2.0, 6.0),
+            load_place: [dice.between(-0.2, -0.05), dice.between(0.05, 0.35)],
             friction: dice.between(0.5, 1.0),
             box_error: if with_box { dice.between(-0.03, 0.03) } else { 0.0 },
             shove: [dice.between(-8.0, 8.0), dice.between(-8.0, 8.0)],
+            softness: if sample % 2 == 0 { 0.0 } else { dice.between(0.005, 0.02) },
         })
+        .collect()
+}
+
+/// Errors of what the robot feels: its load in kg and in m, and the give of the floor as a share.
+fn random_errors() -> Vec<[f64; 3]> {
+    let mut dice = Dice(0xFEE1_5678);
+    (0..SAMPLES)
+        .map(|_| [dice.between(-0.4, 0.4), dice.between(-0.004, 0.004), dice.between(-0.15, 0.15)])
         .collect()
 }
 
@@ -135,7 +154,10 @@ fn map_tricks(lab: &Lab) -> String {
         let results = in_parallel(&cells, |trick| {
             let solved = lab.solve(*trick);
             let possible = solved.report.worst_limit < POSSIBLE;
-            (possible, lab.lands(&solved, Skills::ALL, &Surprise::NONE))
+            let landed = possible
+                && (lab.lands(&solved, Skills::ALL, &Surprise::NONE)
+                    || lab.lands_prepared(*trick, &Surprise::NONE, [0.0; 3]));
+            (possible, landed)
         });
         let as_row = |pick: fn(&(bool, bool)) -> bool| {
             numbers(results.iter().map(|result| f64::from(u8::from(pick(result)))))
@@ -178,6 +200,21 @@ fn compare_skills(lab: &Lab, solved: &[Solved]) -> String {
         println!("{name}: {shares:?}");
         rows.push(format!("{{\"name\":\"{name}\",\"landed\":{}}}", numbers(shares)));
     }
+    let errors = random_errors();
+    let prepared: Vec<f64> = TRICKS
+        .iter()
+        .map(|(name, trick)| {
+            let surprises = random_surprises(trick.landing_height > 0.0);
+            let tries: Vec<_> = surprises.iter().zip(&errors).collect();
+            let landed = in_parallel(&tries, |(surprise, errors)| {
+                lab.lands_prepared(*trick, surprise, **errors)
+            });
+            let share = landed.iter().filter(|landed| **landed).count() as f64 / SAMPLES as f64;
+            println!("prepared {name}: {share:.2}");
+            share
+        })
+        .collect();
+    rows.push(format!("{{\"name\":\"Prepared\",\"landed\":{}}}", numbers(prepared)));
     let names: Vec<String> = TRICKS.iter().map(|(name, _)| format!("\"{name}\"")).collect();
     format!(
         "{{\"samples\":{SAMPLES},\"tricks\":[{}],\"skills\":[{}]}}",
@@ -186,26 +223,28 @@ fn compare_skills(lab: &Lab, solved: &[Solved]) -> String {
     )
 }
 
-/// One surprise at a time, from none to too much.
-fn sweep_surprises(lab: &Lab, solved: &[Solved]) -> String {
-    let calm = Surprise::NONE;
+/// One surprise at a time, from none to too much, for a robot that prepares for what it can feel.
+fn sweep_surprises(lab: &Lab) -> String {
     let steps = |from: f64, to: f64| -> Vec<f64> {
         (0..=10).map(|k| from + (to - from) * f64::from(k) / 10.0).collect()
     };
     type Change = fn(f64) -> Surprise;
-    let sweeps: [(&str, Vec<f64>, Change); 4] = [
+    let sweeps: [(&str, Vec<f64>, Change); 6] = [
         ("load", steps(0.0, 20.0), |load| Surprise { load, ..Surprise::NONE }),
+        ("softness", steps(0.0, 0.04), |softness| Surprise { softness, ..Surprise::NONE }),
         ("friction", steps(0.8, 0.2), |friction| Surprise { friction, ..Surprise::NONE }),
         ("push", steps(0.0, 40.0), |push| Surprise { shove: [push, 0.0], ..Surprise::NONE }),
         ("side", steps(0.0, 40.0), |push| Surprise { shove: [0.0, push], ..Surprise::NONE }),
+        ("boxError", steps(-0.10, 0.10), |box_error| Surprise { box_error, ..Surprise::NONE }),
     ];
     let mut out = Vec::new();
     for (name, values, change) in sweeps {
-        let rows: Vec<String> = solved
+        let rows: Vec<String> = TRICKS
             .iter()
-            .map(|solved| {
+            .filter(|(_, trick)| name != "boxError" || trick.landing_height > 0.0)
+            .map(|(_, trick)| {
                 let landed = in_parallel(&values, |value| {
-                    f64::from(u8::from(lab.lands(solved, Skills::ALL, &change(*value))))
+                    f64::from(u8::from(lab.lands_prepared(*trick, &change(*value), [0.0; 3])))
                 });
                 numbers(landed)
             })
@@ -217,19 +256,6 @@ fn sweep_surprises(lab: &Lab, solved: &[Solved]) -> String {
         ));
         println!("sweep of {name} done");
     }
-    let errors = steps(-0.10, 0.10);
-    let landed = in_parallel(&errors, |box_error| {
-        f64::from(u8::from(lab.lands(
-            &solved[1],
-            Skills::ALL,
-            &Surprise { box_error: *box_error, ..calm },
-        )))
-    });
-    out.push(format!(
-        "\"boxError\":{{\"values\":{},\"landed\":[{}]}}",
-        numbers(errors),
-        numbers(landed)
-    ));
     format!("{{{}}}", out.join(","))
 }
 
@@ -238,8 +264,14 @@ fn trace_backflip(lab: &Lab, solved: &Solved) -> String {
     const EVERY: usize = 20; // steps
     const SECONDS: f64 = 2.4;
     let trace = |skills: Skills| {
-        let mut trial =
-            Trial::new(&lab.robot, &solved.plan, &solved.motion, skills, &Surprise::NONE);
+        let mut trial = Trial::new(
+            &lab.robot,
+            &lab.robot,
+            &solved.plan,
+            &solved.motion,
+            skills,
+            &Surprise::NONE,
+        );
         let mut rows = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
         while trial.simulator.time < SECONDS {
             let simulator = &trial.simulator;
@@ -272,6 +304,11 @@ fn time_everything(lab: &Lab) -> String {
     let began = Instant::now();
     let solved: Vec<Solved> = TRICKS.iter().map(|(_, trick)| lab.solve(*trick)).collect();
     let planning = began.elapsed().as_secs_f64() / solved.len() as f64;
+    let began = Instant::now();
+    for (_, trick) in &TRICKS {
+        prepare(&lab.robot, &Feel::NOTHING, *trick, Skills::ALL);
+    }
+    let preparing = began.elapsed().as_secs_f64() / TRICKS.len() as f64;
     let Solved { plan, motion, .. } = &solved[3];
     let mut performer = Performer::new(&lab.robot, plan, motion.clone(), Skills::ALL);
     let state = performer.ready();
@@ -282,14 +319,23 @@ fn time_everything(lab: &Lab) -> String {
     }
     let control = began.elapsed().as_secs_f64() / CALLS as f64;
     println!("a plan takes {planning:.2} s and a control step {:.0} us", control * 1e6);
-    format!("{{\"planSeconds\":{planning:.3},\"controlMicroseconds\":{:.1}}}", control * 1e6)
+    format!(
+        "{{\"planSeconds\":{planning:.3},\"prepareSeconds\":{preparing:.2},\"controlMicroseconds\":{:.1}}}",
+        control * 1e6
+    )
 }
 
 fn describe_robot(lab: &Lab) -> String {
     let height = {
         let ready = lab.solve(TRICKS[0].1);
-        let trial =
-            Trial::new(&lab.robot, &ready.plan, &ready.motion, Skills::ALL, &Surprise::NONE);
+        let trial = Trial::new(
+            &lab.robot,
+            &lab.robot,
+            &ready.plan,
+            &ready.motion,
+            Skills::ALL,
+            &Surprise::NONE,
+        );
         let Simulator { robot, state, .. } = &trial.simulator;
         robot.pose(state).in_world(robot.link("head_yaw_link"), &[0.0, 0.0, 0.115])[2]
     };
@@ -316,7 +362,7 @@ fn main() -> std::io::Result<()> {
     save("timing", time_everything(&lab))?;
     save("backflip", trace_backflip(&lab, &solved[3]))?;
     save("skills", compare_skills(&lab, &solved))?;
-    save("surprises", sweep_surprises(&lab, &solved))?;
+    save("surprises", sweep_surprises(&lab))?;
     save("boxes", climb_boxes(&lab))?;
     save("tricks", map_tricks(&lab))
 }

@@ -10,7 +10,7 @@
     "Box jump, 30 cm": {
       "firm": true,
       "medium": true,
-      "soft": false
+      "soft": true
     },
     "Box jump, 50 cm": {
       "firm": true,
@@ -29,13 +29,13 @@
     },
     "Backflip": {
       "firm": true,
-      "medium": true,
+      "medium": false,
       "soft": true
     },
     "High backflip": {
       "firm": true,
       "medium": true,
-      "soft": false
+      "soft": true
     }
   }
 }

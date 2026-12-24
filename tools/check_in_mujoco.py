@@ -39,7 +39,9 @@ def load_library():
     library = ctypes.CDLL(str(HOME / "target/release/libh2.so"))
     library.shared_numbers.restype = ctypes.POINTER(ctypes.c_double)
     library.plan_trick.argtypes = [ctypes.c_double] * 4
-    library.plan_trick.restype = ctypes.c_double
+    library.prepare_trick.argtypes = [ctypes.c_double] * 6
+    for call in (library.plan_trick, library.prepare_trick):
+        call.restype = ctypes.c_double
     library.control.argtypes = [ctypes.c_double] * 3
     library.take_control.argtypes = [ctypes.c_uint32]
     library.numbers_per_frame.restype = ctypes.c_size_t
@@ -65,6 +67,9 @@ def build_model(box, floor_seconds):
     spec = mujoco.MjSpec.from_string(text)
     spec.option.timestep = STEP
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+    # Keeps the grip firm on a soft floor. Otherwise the feet creep sideways, which mats do not do.
+    spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+    spec.option.impratio = 10
     pelvis = spec.worldbody.first_body()
     if not pelvis.joints:
         pelvis.add_freejoint()
@@ -207,7 +212,8 @@ def compare_equations(library, shared, samples=50):
 
 def perform(library, shared, trick, floor_seconds):
     *_, height = trick
-    library.plan_trick(*map(float, trick))
+    # The robot feels how much the floor gives, as it would by standing on it.
+    library.prepare_trick(*map(float, trick), 0.0, floor_seconds)
     box = (shared[3], height) if height else None
     twin = Twin(library, shared, box, floor_seconds)
     library.take_control(ALL_SKILLS)

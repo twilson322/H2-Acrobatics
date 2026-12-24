@@ -1,20 +1,26 @@
+   Compiling h2-acrobatics v1.0.0 (/home/claude/portfolio/h2-acrobatics)
+    Finished `release` profile [optimized] target(s) in 2m 03s
+     Running unittests src/lib.rs (target/release/deps/h2-1ce86a2c21f402d4)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
+     Running unittests src/bin/study.rs (target/release/deps/study-8fe8efae0bef27c7)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
+     Running tests/optimizer.rs (target/release/deps/optimizer-3c127964da0d77cf)
 
 running 2 tests
 test a_tight_limit_is_kept_and_the_cart_still_arrives ... ok
 test without_a_limit_it_finds_the_known_best_push ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
+     Running tests/robot.rs (target/release/deps/robot-64c54902653dc137)
 
 running 5 tests
 test a_foot_point_moves_as_its_row_says ... ok
@@ -23,28 +29,34 @@ test mass_matrix_agrees_with_inverse_dynamics ... ok
 test the_model_has_the_published_size ... ok
 test a_dropped_robot_comes_to_rest_on_the_ground ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
 
+     Running tests/side_view.rs (target/release/deps/side_view-8e9d2f9b0c323528)
 
 running 5 tests
 test both_models_have_the_same_center_spin_and_soles ... ok
 test landing_slopes_match_small_changes_and_stop_the_soles ... ok
-test standing_pushes_carry_the_weight ... ok
-test the_side_view_reads_back_what_was_posed ... ok
 test slopes_match_small_changes ... ok
+test the_side_view_reads_back_what_was_posed ... ok
+test standing_pushes_carry_the_weight ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
+     Running tests/tricks.rs (target/release/deps/tricks-b7d4aade571c8259)
 
-running 5 tests
-test a_planned_flight_obeys_gravity_and_keeps_its_spin ... ok
+running 7 tests
 test a_backflip_needs_more_than_joint_angles ... ok
-test slopes_of_a_plan_match_small_changes ... ok
+test a_planned_flight_obeys_gravity_and_keeps_its_spin ... ok
 test an_impossible_trick_is_reported ... ok
+test it_feels_how_heavy_its_backpack_is_and_where ... ok
+test slopes_of_a_plan_match_small_changes ... ok
+test a_low_backflip_with_a_backpack_on_a_mat_lands_after_rehearsing has been running for over 60 seconds
 test the_robot_lands_a_backflip_a_front_flip_and_a_box_jump ... ok
+test a_low_backflip_with_a_backpack_on_a_mat_lands_after_rehearsing ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.18s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 90.68s
 
+   Doc-tests h2
 
 running 0 tests
 

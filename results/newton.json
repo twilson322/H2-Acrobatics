@@ -1,0 +1,30 @@
+{
+  "Jump": {
+    "Kamino": true,
+    "MuJoCo Warp": true
+  },
+  "Box jump, 30 cm": {
+    "Kamino": true,
+    "MuJoCo Warp": true
+  },
+  "Box jump, 50 cm": {
+    "Kamino": true,
+    "MuJoCo Warp": true
+  },
+  "Front flip": {
+    "Kamino": true,
+    "MuJoCo Warp": true
+  },
+  "Long front flip": {
+    "Kamino": true,
+    "MuJoCo Warp": true
+  },
+  "Backflip": {
+    "Kamino": true,
+    "MuJoCo Warp": true
+  },
+  "High backflip": {
+    "Kamino": true,
+    "MuJoCo Warp": true
+  }
+}

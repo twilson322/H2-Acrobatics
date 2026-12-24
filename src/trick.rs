@@ -139,6 +139,11 @@ impl Plan {
         }
     }
 
+    pub fn idle(&self) -> Motion<STATE, MOTORS> {
+        let states = (0..=self.moves.len()).map(|step| self.sketch(step)).collect();
+        Optimizer::new(states, vec![[0.0; MOTORS]; self.moves.len()]).motion
+    }
+
     pub fn takeoff(&self) -> usize {
         self.first_in_air
     }
@@ -330,7 +335,7 @@ impl Plan {
 
     /// The front of a box that leaves room for the heels to land on it.
     pub fn box_front(&self) -> f64 {
-        self.toe_x + self.trick.distance - (self.side.toe[0] - self.side.heel[0]) - 0.08
+        self.toe_x + self.trick.distance - (self.side.toe[0] - self.side.heel[0]) - 0.12
     }
 
     /// Limits on the ground's push, as values and their slopes by the push.
