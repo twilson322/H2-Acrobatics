@@ -27,7 +27,7 @@ Project page, with everything running live: https://whoistristanwilson.com/h2-ac
 
 ## Running It
 
-It needs Rust 1.85 or later.
+It needs Rust with edition 2024. It was tested with Rust 1.97.
 
 ```
 cargo test --release
