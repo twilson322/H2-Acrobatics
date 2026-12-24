@@ -1,0 +1,52 @@
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test a_tight_limit_is_kept_and_the_cart_still_arrives ... ok
+test without_a_limit_it_finds_the_known_best_push ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 5 tests
+test a_foot_point_moves_as_its_row_says ... ok
+test a_free_fall_keeps_its_spin_and_falls_like_a_stone ... ok
+test mass_matrix_agrees_with_inverse_dynamics ... ok
+test the_model_has_the_published_size ... ok
+test a_dropped_robot_comes_to_rest_on_the_ground ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+
+running 5 tests
+test both_models_have_the_same_center_spin_and_soles ... ok
+test landing_slopes_match_small_changes_and_stop_the_soles ... ok
+test standing_pushes_carry_the_weight ... ok
+test the_side_view_reads_back_what_was_posed ... ok
+test slopes_match_small_changes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 5 tests
+test a_planned_flight_obeys_gravity_and_keeps_its_spin ... ok
+test a_backflip_needs_more_than_joint_angles ... ok
+test slopes_of_a_plan_match_small_changes ... ok
+test an_impossible_trick_is_reported ... ok
+test the_robot_lands_a_backflip_a_front_flip_and_a_box_jump ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.18s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

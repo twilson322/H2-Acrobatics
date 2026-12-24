@@ -1,0 +1,41 @@
+{
+  "massDifference": 2.8788336514841904e-16,
+  "forceDifference": 3.273853386281827e-16,
+  "tricks": {
+    "Jump": {
+      "firm": true,
+      "medium": true,
+      "soft": true
+    },
+    "Box jump, 30 cm": {
+      "firm": true,
+      "medium": true,
+      "soft": false
+    },
+    "Box jump, 50 cm": {
+      "firm": true,
+      "medium": true,
+      "soft": false
+    },
+    "Front flip": {
+      "firm": true,
+      "medium": true,
+      "soft": true
+    },
+    "Long front flip": {
+      "firm": true,
+      "medium": true,
+      "soft": true
+    },
+    "Backflip": {
+      "firm": true,
+      "medium": true,
+      "soft": true
+    },
+    "High backflip": {
+      "firm": true,
+      "medium": true,
+      "soft": false
+    }
+  }
+}

@@ -1,0 +1,3 @@
+target/
+__pycache__/
+# raw_data is never part of this repository

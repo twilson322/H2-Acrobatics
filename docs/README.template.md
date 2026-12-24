@@ -1,0 +1,69 @@
+# H2 Acrobatics
+
+A Rust program that plans jumps, box jumps and flips for the Unitree H2, a full-size humanoid robot, and a controller that lands them in simulation. It has no dependencies.
+
+The project is built in three parts:
+
+1. **The planner**: iterative LQR with multiple shooting and an augmented Lagrangian, on a side view of the robot with 9 degrees of freedom. It respects torque, speed, joint and friction limits, and plans a trick in about {planSeconds} s.
+2. **The controller**: 1 kHz tracking with the planner's own gains, foot placement for flips that turn too slowly, and steering against twist.
+3. **The physics**: all 31 joints with motor lag, speed limits, friction and contact, checked against MuJoCo.
+
+Project page, with everything running live: {siteUrl}
+
+## Results
+
+- Of {triedTricks} tricks of different height and distance, the planner calls {possibleTricks} possible, and {landedPossible} of those land.
+- The highest box it can jump onto is {highestBox} cm.
+- With random surprises (a load of -2 to 6 kg, friction of 0.5 to 1, a push of up to 8 Ns each way and a box that is up to 3 cm off), {skillsLine} of the tries land.
+- A robot that only holds the planned joint angles lands {landedPlain} of the same tries.
+- In MuJoCo all {mujocoTricks} tricks land on a firm floor and {softLanded} land on a soft one. The mass matrix and forces of both agree to {equationDigits} digits.
+
+## Limits
+
+- It has not run on the robot itself. The controller knows the state exactly, and links and gears do not bend.
+- The model gives no motor lag, rotor inertia or drag. Those values are assumptions in `src/simulator.rs`.
+- Steering against twist lowers the box jump from {boxNoSteer} to {boxAll} with random surprises.
+- The plans are symmetric, so there are no twists or one-legged moves.
+
+## Running It
+
+It needs Rust 1.85 or later.
+
+```
+cargo test --release
+cargo run --release --bin study          # every study, about 15 minutes on two cores
+```
+
+The check against MuJoCo also needs Python:
+
+```
+pip install -r requirements.txt
+cargo build --release
+python3 tools/check_in_mujoco.py
+```
+
+`sh tools/build_web.sh <site page folder>` builds the WebAssembly engine, and `python3 tools/export_web_data.py <site page folder> <site projects.json>` writes the page's data and this README from `results/`.
+
+## Layout
+
+- `src/trick.rs`: what a trick has to do, as a problem for the optimizer
+- `src/optimizer.rs`: the optimizer, for any problem
+- `src/side_view.rs`, `src/dual.rs`: the side view of the robot and its slopes
+- `src/performer.rs`, `src/balance.rs`: the controller
+- `src/simulator.rs`, `src/robot.rs`: physics of the full robot
+- `src/trial.rs`: one try, with or without surprises
+- `src/bridge.rs`: functions for the web page and MuJoCo
+- `src/bin/study.rs`: the studies
+- `tests`: {testCount} automated tests
+- `tools`: the check against MuJoCo, the WebAssembly build and the page's data export
+
+## The Robot
+
+`model/h2.urdf` is from [unitreerobotics/unitree_ros](https://github.com/unitreerobotics/unitree_ros), under the BSD 3-Clause license in `model/LICENSE-unitree`.
+
+## References
+
+- Li and Todorov (2004), Iterative linear quadratic regulator design for nonlinear biological movement systems
+- Howell, Jackson and Manchester (2019), ALTRO: A fast solver for constrained trajectory optimization
+- Mastalli and others (2020), Crocoddyl: An efficient and versatile framework for multi-contact optimal control
+- Featherstone (2008), Rigid Body Dynamics Algorithms, Springer
