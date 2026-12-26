@@ -1,199 +1,199 @@
 {
- "summary": "A Rust program that plans jumps and flips for a full-size humanoid robot and lands front flips, backflips and jumps onto boxes up to {highestBox} cm high.",
- "coverAlt": "A white humanoid robot upside down in the middle of a backflip above an indigo floor",
- "dek": "Unitree's H2 is a humanoid robot as tall as a person. I wrote a program that works out how it can jump and flip with the motors it has, and a controller that keeps it on its feet when it lands.",
- "figures": [
-  {
-   "value": "{highestBox} cm",
-   "label": "is the highest box it can jump onto and stay standing"
-  },
-  {
-   "value": "{planSeconds} s",
-   "label": "to plan a new trick, from standing still until it stands again"
-  },
-  {
-   "value": "{landedAll}",
-   "label": "of its flips and jumps land with random surprises all at once: a backpack, a soft or slippery floor and pushes"
-  },
-  {
-   "value": "{landedPlain}",
-   "label": "land if the robot only copies the planned joint angles"
-  }
- ],
- "designIntro": "Choose a trick and how high and how far it should go. The planner finds the motion for every joint, and the robot rehearses it a few times in its own simulator before it goes. All of it runs in your browser.",
- "designNote": "Height is how far the body's center rises in the air. A minus in front of the distance means backward. If a trick falls in a rehearsal, the robot tries again a little higher or lower.",
- "surpriseIntro": "Both robots do the same trick. The white one stands still first to feel its weight and the floor, rehearses, and corrects its motion on the way. The red one only copies the planned joint angles.",
- "surpriseNote": "The push hits the chest from the side in the middle of the jump, and nobody can prepare for it. Ns means newton seconds. A push of 20 Ns is about what a thrown 5 kg bag at 4 m/s gives.",
- "story": [
-  {
-   "heading": "The Problem",
-   "text": "A flip takes less than a second in the air. Once the feet leave the floor, nothing can add spin or height. The robot has to push off exactly right, and then stop 76 kg on two feet."
-  },
-  {
-   "heading": "The Plan",
-   "text": "The planner starts with a rough sketch of the motion and improves it step by step. It ends with the cheapest motion that obeys physics, the strength of the motors and the grip of the floor."
-  },
-  {
-   "heading": "The Side View",
-   "text": "Both legs do the same in a flip, so the planner looks at the robot from the side. That leaves 9 numbers instead of 37, and a plan takes seconds instead of minutes."
-  },
-  {
-   "heading": "The Rehearsal",
-   "text": "Standing still, the robot feels how heavy its load is and how much the floor gives. Then it tries the plan five times in its own simulator, with small troubles, and tries a slightly higher or lower jump if it falls."
-  },
-  {
-   "heading": "The Landing",
-   "text": "A controller compares the robot with the plan 1000 times a second. It corrects the torques, reaches out with the feet if the body turns too slowly, and squares the legs to the floor."
-  },
-  {
-   "heading": "The Check",
-   "text": "The robot, its motors and the floor are simulated with all 31 joints. I wrote that in Rust too, and let the same controller do its tricks in MuJoCo and in NVIDIA's Newton."
-  }
- ],
- "section": [
-  "The robot is Unitree's H2, {robotHeight} m tall and {mass} kg. The model with its sizes, weights and motor limits is published by the maker."
- ],
- "sectionLabels": [
-  [
-   "legs",
-   "Two legs with 6 motors each"
+  "summary": "A motion planner for a full-size humanoid robot, written in Rust, that lands simulated front flips, backflips and jumps onto boxes up to {highestBox} cm high.",
+  "coverAlt": "A white humanoid robot upside down in the middle of a backflip above an indigo floor",
+  "dek": "Unitree's H2 is a humanoid robot as tall as a person. I wrote a program that plans jumps and flips within the limits of its motors, and a controller that keeps it balanced when it lands.",
+  "figures": [
+    {
+      "value": "{highestBox} cm",
+      "label": "is the highest box it can jump onto without falling"
+    },
+    {
+      "value": "{planSeconds} s",
+      "label": "to plan a new trick, from standing to standing again"
+    },
+    {
+      "value": "{landedAll}",
+      "label": "of its flips and jumps land with several disturbances at once, such as a backpack, a soft or slippery floor and pushes"
+    },
+    {
+      "value": "{landedPlain}",
+      "label": "land if the robot only follows the planned joint angles"
+    }
   ],
-  [
-   "waist",
-   "A waist with 3 motors that bends and turns"
+  "designIntro": "Choose a trick and how high and how far it should go. The planner calculates the motion of every joint, and the robot tests it a few times in its own simulation before it jumps. All of it runs in your browser.",
+  "designNote": "Height is how far the robot's center of mass rises in the air. A negative distance means backward. If a test run fails, the robot tries again a little higher or lower.",
+  "surpriseIntro": "Both robots do the same trick. The white one first measures its weight and how soft the floor is, tests the plan and corrects its motion during the jump. The red one only follows the planned joint angles.",
+  "surpriseNote": "The push hits the chest from the side in the middle of the jump, without warning. Ns means newton seconds. 20 Ns is about the same as catching a 5 kg bag thrown at 4 m/s.",
+  "story": [
+    {
+      "heading": "The Problem",
+      "text": "In a flip, the robot is in the air for less than a second. Once the feet leave the floor, it cannot add spin or height. The push-off has to be right, and then 76 kg have to stop on two feet."
+    },
+    {
+      "heading": "The Plan",
+      "text": "The planner starts with a rough guess of the motion and improves it step by step. The result obeys physics and stays within the limits of the motors and the grip of the floor. The method is called trajectory optimization."
+    },
+    {
+      "heading": "The Side View",
+      "text": "Both legs move the same way in a flip, so the planner treats the robot as a flat side view. That leaves 9 variables instead of 37, and a plan takes seconds instead of minutes."
+    },
+    {
+      "heading": "The Test Run",
+      "text": "While standing, the robot measures how heavy its load is and how soft the floor is. Then it simulates the plan five times with small disturbances, and adjusts the height of the jump if it falls."
+    },
+    {
+      "heading": "The Landing",
+      "text": "A controller compares the robot with the plan 1000 times a second. It corrects the motor torques, reaches out with the feet if the body turns too slowly and lines up the feet with the floor before landing."
+    },
+    {
+      "heading": "The Check",
+      "text": "I simulate the robot with all 31 joints, its motors and the floor in Rust. I also ran the same controller in MuJoCo and in NVIDIA's Newton to check it."
+    }
   ],
-  [
-   "arms",
-   "Two arms with 7 motors each, used to steer the spin"
+  "section": [
+    "The robot is Unitree's H2, {robotHeight} m tall and {mass} kg. The model with its sizes, weights and motor limits is published by the maker."
   ],
-  [
-   "head",
-   "A head with 2 motors"
+  "sectionLabels": [
+    [
+      "legs",
+      "Two legs with 6 motors each"
+    ],
+    [
+      "waist",
+      "A waist with 3 motors that bends and turns"
+    ],
+    [
+      "arms",
+      "Two arms with 7 motors each, used to steer the spin"
+    ],
+    [
+      "head",
+      "A head with 2 motors"
+    ],
+    [
+      "feet",
+      "Flat feet, 24 cm long, with four contact points each"
+    ]
   ],
-  [
-   "feet",
-   "Flat feet, 24 cm long, with four contact points each"
-  ]
- ],
- "results": [
-  {
-   "short": "What it can do",
-   "heading": "Almost Every Trick Lands",
-   "chart": "@tricks",
-   "text": [
-    "I tried {triedTricks} tricks of different height and distance. The planner says before the start whether the motors are strong enough.",
-    "It called {possibleTricks} of them possible, and {landedPossible} landed, some of them a little higher or lower than asked. Most of the others are backflips below 60 cm, which leave little time to turn all the way around."
-   ]
-  },
-  {
-   "short": "Box jumps",
-   "heading": "Up to {highestBox} Centimeters",
-   "chart": "@boxes",
-   "text": [
-    "The robot has to lift its body {spare} cm above the box, or a little more, to get its feet onto it.",
-    "Higher boxes fail in the plan already. The legs are not strong enough to push off that hard."
-   ]
-  },
-  {
-   "short": "What helps",
-   "heading": "What Each Skill Adds",
-   "chart": "@skills",
-   "text": [
-    "Each number is the share of {samples} tries that landed with every surprise at once. Half of the floors were soft. A robot that only copies joint angles nearly always falls.",
-    "Correcting the motion gets the average to {landedUnprepared}. If the robot also feels its load and the floor, and rehearses, it is {landedAll}. The box jump gains the most, from {boxUnprepared} to {boxAll}."
-   ]
-  },
-  {
-   "short": "Surprises",
-   "heading": "How Much Is Too Much",
-   "chart": "@surprises",
-   "text": [
-    "This is the most that each trick can take of one surprise before it falls for the first time. The robot rehearses first with what it can feel, which is the load and the give of the floor.",
-    "It cannot feel a slippery floor or see a push coming, so those have to stay smaller. For friction, the table shows the lowest that still works."
-   ]
-  },
-  {
-   "short": "One backflip",
-   "heading": "Four Times Its Weight",
-   "chart": "@landing",
-   "text": [
-    "The floor pushes with up to {peakLoad} times the robot's weight when it lands. It is in the air for {airSeconds} s.",
-    "Before the jump it swings down and pushes up with about {pushLoad} times its weight."
-   ]
-  },
-  {
-   "short": "Twist",
-   "heading": "Flips Want to Twist",
-   "chart": "@twist",
-   "text": [
-    "A flip turns around the robot's middle axis, and such a spin is never steady. A book thrown with a spin twists for the same reason.",
-    "The robot bends its waist against it. After {twistMoment} s in the air the twist is {twistSteered} degrees instead of {twistFree}. It comes back when the legs reach out, and both end near {twistEnd}. So the legs also turn square to the floor before they land."
-   ]
-  },
-  {
-   "short": "Second opinion",
-   "heading": "It Lands in Three Other Engines",
-   "chart": "@mujoco",
-   "text": [
-    "The same controller did {mujocoTricks} tricks in MuJoCo and in two engines of NVIDIA's Newton. None of them shares code with my simulation. All tricks land on a firm floor in MuJoCo.",
-    "On soft floors {softLanded} of {softAll} land there. In Newton it is {newtonLanded} of {newtonAll}."
-   ]
-  }
- ],
- "log": [
-  {
-   "title": "The Plan Broke Gravity",
-   "symptom": "The robot always fell 13 cm away from the plan.",
-   "cause": "The planner moved in steps that were too coarse for a fast spin. In its world the robot fell too slowly.",
-   "fix": "It now takes finer steps, and shaking a joint costs extra."
-  },
-  {
-   "title": "Landing on the Toes",
-   "symptom": "Backflips landed well and then slowly tipped forward.",
-   "cause": "The impact stops the hips earlier than the plan expects.",
-   "fix": "The feet now reach 14 cm further, and more if the body has turned too little."
-  },
-  {
-   "title": "Good by Luck",
-   "symptom": "A small change of one cost took backflips from 40 of 42 landings to 11.",
-   "cause": "The landing had almost no margin, so any change could tip it over.",
-   "fix": "I measured where the robot would come to rest over its feet, and fixed that instead of the numbers."
-  },
-  {
-   "title": "Heels off the Box",
-   "symptom": "From a soft floor, the jump onto a box landed and then slowly tipped over.",
-   "cause": "The plan put the heels only 1 cm past the front edge. A soft floor costs 2 cm of distance, so they hung over it.",
-   "fix": "The feet now land 4 cm further in."
-  }
- ],
- "testIntro": "{testCount} automated checks run in about {testSeconds} s. These are the main ones.",
- "tests": [
-  "A low backflip with a backpack on a mat falls without a rehearsal and lands with one.",
-  "A thrown robot falls like a stone and keeps its spin.",
-  "The side view agrees with the full robot.",
-  "The planner finds the known best answer of a simple problem.",
-  "A planned flight obeys gravity.",
-  "A trick that the motors cannot do is reported.",
-  "A backflip, a front flip and a box jump land.",
-  "Equations agree with MuJoCo to {equationDigits} digits."
- ],
- "notes": [
-  {
-   "heading": "Where the Numbers Come From",
-   "text": "A script reads every number on this page from saved study results. The 3D robot plays what the simulation computed."
-  },
-  {
-   "heading": "The Robot",
-   "text": "Model and shapes are by Unitree Robotics, license BSD 3-Clause. I assumed the values that it does not give, such as how fast the motors react."
-  },
-  {
-   "heading": "What Is Left Out",
-   "text": "This has not run on the robot itself. The controller sees every speed and angle exactly, and joints do not bend. Heat of the motors is not limited."
-  },
-  {
-   "heading": "References",
-   "text": "Li and Todorov (2004), iterative LQR. Howell and others (2019), ALTRO. Mastalli and others (2020), Crocoddyl. Featherstone (2008), rigid body dynamics."
-  }
- ],
- "run": "# From the repository folder\ncargo test --release\n\n# Every study, about 1.5 hours on two cores\ncargo run --release --bin study\n\n# The checks against MuJoCo and Newton\npip install -r requirements.txt\ncargo build --release\npython3 tools/check_in_mujoco.py\npython3 tools/check_in_newton.py\n\n# Then, for this page\nsh tools/build_web.sh <site page folder>\npython3 tools/export_web_data.py <site page folder> <site projects.json>"
+  "results": [
+    {
+      "short": "What it can do",
+      "heading": "Almost Every Trick Lands",
+      "chart": "@tricks",
+      "text": [
+        "I tested {triedTricks} tricks of different height and distance. The planner says before the start whether the motors are strong enough.",
+        "It called {possibleTricks} of them possible, and {landedPossible} landed, some a little higher or lower than requested. Most of the others are backflips below 60 cm, which leave too little time for a full turn."
+      ]
+    },
+    {
+      "short": "Box jumps",
+      "heading": "Up to {highestBox} Centimeters",
+      "chart": "@boxes",
+      "text": [
+        "The robot has to raise its body at least {spare} cm above the box to get its feet onto it.",
+        "The planner already rejects higher boxes, because the legs are not strong enough."
+      ]
+    },
+    {
+      "short": "What helps",
+      "heading": "What Each Skill Adds",
+      "chart": "@skills",
+      "text": [
+        "Each number is the share of {samples} tries that landed with all disturbances at once. Half of the floors were soft. A robot that only follows joint angles nearly always falls.",
+        "Correcting the motion raises the average to {landedUnprepared}. Measuring the load and the floor and testing the plan first raises it to {landedAll}. The box jump gains the most, from {boxUnprepared} to {boxAll}."
+      ]
+    },
+    {
+      "short": "Disturbances",
+      "heading": "How Much Disturbance It Can Handle",
+      "chart": "@surprises",
+      "text": [
+        "This is the largest disturbance of each type before the robot falls for the first time. It tests its plan first with what it can measure, which is the load and the softness of the floor.",
+        "It cannot measure a slippery floor or see a push coming, so those have to stay smaller. For friction, the table shows the lowest value that still works."
+      ]
+    },
+    {
+      "short": "One backflip",
+      "heading": "Landing With Four Times Its Weight",
+      "chart": "@landing",
+      "text": [
+        "The floor pushes with up to {peakLoad} times the robot's weight when it lands. It is in the air for {airSeconds} s.",
+        "Before the jump it swings down and pushes up with about {pushLoad} times its weight."
+      ]
+    },
+    {
+      "short": "Twist",
+      "heading": "Flips Tend to Twist",
+      "chart": "@twist",
+      "text": [
+        "A body that spins around its middle axis is unstable and starts to twist. You can see the same thing when you throw a book with a spin.",
+        "The robot bends its waist to counter this. After {twistMoment} s in the air the twist is {twistSteered} degrees instead of {twistFree}. It grows again when the legs reach out, and both end near {twistEnd} degrees, so the legs also turn to line up with the floor."
+      ]
+    },
+    {
+      "short": "Second simulator",
+      "heading": "Tested in Three Other Simulators",
+      "chart": "@mujoco",
+      "text": [
+        "The same controller did {mujocoTricks} tricks in MuJoCo and in two solvers of NVIDIA's Newton. None of them shares code with my simulation. All tricks land on a firm floor in MuJoCo.",
+        "On soft floors {softLanded} of {softAll} land there. In Newton it is {newtonLanded} of {newtonAll}."
+      ]
+    }
+  ],
+  "log": [
+    {
+      "title": "The Plan Did Not Match the Physics",
+      "symptom": "The robot always landed 13 cm away from the plan.",
+      "cause": "The planner's time steps were too large for a fast spin, so its robot fell too slowly.",
+      "fix": "It now takes smaller steps, and shaking joints are penalized."
+    },
+    {
+      "title": "Landing on the Toes",
+      "symptom": "Backflips landed well and then slowly tipped forward.",
+      "cause": "The impact stops the hips earlier than the plan expects.",
+      "fix": "The feet now reach 14 cm further, and more if the body has turned too little."
+    },
+    {
+      "title": "Lucky Landings",
+      "symptom": "One small settings change cut backflips from 40 of 42 landings to 11.",
+      "cause": "The landing had almost no margin, so any change could make it fall.",
+      "fix": "I measured where the robot comes to rest over its feet and corrected that, instead of tuning the settings."
+    },
+    {
+      "title": "Heels off the Box",
+      "symptom": "From a soft floor, the jump onto a box landed and then slowly tipped over.",
+      "cause": "The plan put the heels only 1 cm past the front edge. A soft floor costs 2 cm of distance, so they hung over it.",
+      "fix": "The feet now land 4 cm further in."
+    }
+  ],
+  "testIntro": "{testCount} automated checks run in about {testSeconds} s. These are the main ones.",
+  "tests": [
+    "A low backflip with a backpack on a mat falls without a rehearsal and lands with one.",
+    "A thrown robot falls like a stone and keeps its spin.",
+    "The side view agrees with the full robot.",
+    "The planner finds the known best answer of a simple problem.",
+    "A planned flight obeys gravity.",
+    "A trick that the motors cannot do is reported.",
+    "A backflip, a front flip and a box jump land.",
+    "Equations agree with MuJoCo to {equationDigits} digits."
+  ],
+  "notes": [
+    {
+      "heading": "Where the Numbers Come From",
+      "text": "A script reads every number on this page from saved study results. The 3D robot replays the simulation."
+    },
+    {
+      "heading": "The Robot",
+      "text": "Model and shapes are by Unitree Robotics, license BSD 3-Clause. I assumed the values that it does not give, such as how fast the motors react."
+    },
+    {
+      "heading": "What Is Left Out",
+      "text": "I have not run this on the robot itself. The controller gets exact speeds and angles, and the joints do not bend. Motor heat is not limited."
+    },
+    {
+      "heading": "References",
+      "text": "Li and Todorov (2004), iterative LQR. Howell and others (2019), ALTRO. Mastalli and others (2020), Crocoddyl. Featherstone (2008), rigid body dynamics."
+    }
+  ],
+  "run": "# From the repository folder\ncargo test --release\n\n# Every study, about 1.5 hours on two cores\ncargo run --release --bin study\n\n# The checks against MuJoCo and Newton\npip install -r requirements.txt\ncargo build --release\npython3 tools/check_in_mujoco.py\npython3 tools/check_in_newton.py\n\n# Then, for this page\nsh tools/build_web.sh <site page folder>\npython3 tools/export_web_data.py <site page folder> <site projects.json>"
 }

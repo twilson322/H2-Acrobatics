@@ -155,11 +155,11 @@ def boxes_table(results):
 def skills_table(results):
     names = {
         "Only Joint Angles": "Only copies joint angles",
-        "All but Feedback": "Everything except feeling the motion",
+        "All but Feedback": "Everything except motion feedback",
         "All but Steering": "Everything except steering",
-        "All but Reaching": "Everything except reaching",
-        "Everything": "Everything, without a rehearsal",
-        "Prepared": "Everything, after a rehearsal",
+        "All but Reaching": "Everything except foot placement control",
+        "Everything": "Everything, without a test run",
+        "Prepared": "Everything, with a test run",
     }
     return table(
         ["The robot uses", *results.skills["tricks"]],
